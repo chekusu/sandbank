@@ -23,6 +23,8 @@ export interface DbNativeAgentHarnessEnv {
   SANDBANK_DEEPSEEK_MODEL?: string
   SANDBANK_DEEPSEEK_USE_OPENAI_ENV?: string
   SANDBANK_HARNESS_API_KEY?: string
+  /** Set to "1" only for local development: lets the stream run without SANDBANK_HARNESS_API_KEY. */
+  SANDBANK_HARNESS_ALLOW_ANONYMOUS?: string
   SANDBANK_DYNAMIC_WORKER_TIMEOUT_MS?: string
   SANDBANK_DYNAMIC_WORKER_CPU_MS?: string
   SANDBANK_DYNAMIC_WORKER_SUBREQUESTS?: string
@@ -157,6 +159,9 @@ async function streamHarness(
   deps: DbNativeAgentHarnessDeps,
 ): Promise<Response> {
   const input = await request.json().catch(() => ({})) as HarnessWorkerInput
+  if (input.mentions?.agent !== undefined && !isValidHarnessAgentId(input.mentions.agent)) {
+    return json({ error: 'invalid_agent_id' }, 400)
+  }
   const encoder = new TextEncoder()
   const { readable, writable } = new TransformStream<Uint8Array>()
   const writer = writable.getWriter()
@@ -807,12 +812,36 @@ function resolveHarnessApiKey(env: DbNativeAgentHarnessEnv): string | undefined 
   return env.SANDBANK_HARNESS_API_KEY
 }
 
-function authorizeHarnessRequest(request: Request, env: DbNativeAgentHarnessEnv): Response | undefined {
-  const token = resolveHarnessApiKey(env)
-  if (!token) return undefined
+/**
+ * The stream runs a model and writes to the workspace, so it fails closed: without
+ * SANDBANK_HARNESS_API_KEY it refuses every request unless SANDBANK_HARNESS_ALLOW_ANONYMOUS=1
+ * says this is a local development server.
+ */
+export function authorizeHarnessRequest(request: Request, env: DbNativeAgentHarnessEnv): Response | undefined {
+  const token = resolveHarnessApiKey(env)?.trim()
+  if (!token) {
+    if (env.SANDBANK_HARNESS_ALLOW_ANONYMOUS === '1') return undefined
+    return json({ error: 'harness_auth_not_configured' }, 503)
+  }
   const header = request.headers.get('authorization') ?? ''
-  if (header === `Bearer ${token}`) return undefined
+  if (timingSafeEqualString(header, `Bearer ${token}`)) return undefined
   return json({ error: 'unauthorized' }, 401)
+}
+
+function timingSafeEqualString(a: string, b: string): boolean {
+  const encoder = new TextEncoder()
+  const left = encoder.encode(a)
+  const right = encoder.encode(b)
+  let diff = left.length ^ right.length
+  for (let i = 0; i < right.length; i++) diff |= (left[i] ?? 0) ^ right[i]!
+  return diff === 0
+}
+
+const AGENT_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/
+
+/** Agent ids become workspace path segments, so only plain slugs are accepted. */
+export function isValidHarnessAgentId(value: unknown): value is string {
+  return typeof value === 'string' && AGENT_ID_PATTERN.test(value)
 }
 
 function canUseOpenAIEnvForDeepSeek(env: DbNativeAgentHarnessEnv): boolean {

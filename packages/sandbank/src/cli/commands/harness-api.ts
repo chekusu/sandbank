@@ -62,5 +62,6 @@ Optional env:
   SANDBANK_DEEPSEEK_MODEL=deepseek-v4-pro
   SANDBANK_DEEPSEEK_BASE_URL=https://api.deepseek.com
   DB9_BASE_URL=https://db9.ai/api
-  SANDBANK_HARNESS_API_KEY=<optional bearer token>`)
+  SANDBANK_HARNESS_API_KEY=<bearer token, required>
+  SANDBANK_HARNESS_ALLOW_ANONYMOUS=1   (local development only: run without a token)`)
 }

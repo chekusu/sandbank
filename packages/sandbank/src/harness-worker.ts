@@ -1,5 +1,6 @@
 import { WorkerEntrypoint } from 'cloudflare:workers'
 import {
+  authorizeHarnessRequest,
   createDbNativeAgentHarnessHandler,
   type DbNativeAgentHarnessDeps,
   type DbNativeAgentHarnessEnv,
@@ -291,6 +292,8 @@ export default {
     const loader = env.SANDBANK_DYNAMIC_WORKER_LOADER ?? env.LOADER
     const url = new URL(request.url)
     if (request.method === 'POST' && url.pathname.endsWith('/__sandbank/e2e/search-code')) {
+      const auth = authorizeHarnessRequest(request, env)
+      if (auth) return Promise.resolve(auth)
       return runSearchCodeModeE2e(request, env, ctx, loader)
     }
     return createDbNativeAgentHarnessHandler(env, loader
