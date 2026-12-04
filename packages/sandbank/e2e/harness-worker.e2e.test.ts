@@ -47,6 +47,7 @@ describe('db-native harness Worker e2e', () => {
       }),
     }
     const env = {
+      SANDBANK_HARNESS_ALLOW_ANONYMOUS: '1',
       DB9_DATABASE_ID: 'db-test',
       DEEPSEEK_API_KEY: 'deepseek-key',
       LOADER: loader,
@@ -131,6 +132,7 @@ describe('db-native harness Worker e2e', () => {
       }))
     })
     const env = {
+      SANDBANK_HARNESS_ALLOW_ANONYMOUS: '1',
       DB9_DATABASE_ID: 'db-test',
       DEEPSEEK_API_KEY: 'deepseek-key',
       LOADER: loader,
@@ -196,6 +198,7 @@ describe('db-native harness Worker e2e', () => {
       method: 'POST',
       body: JSON.stringify({ message: '@agent use plain bindings' }),
     }), {
+      SANDBANK_HARNESS_ALLOW_ANONYMOUS: '1',
       DB9_DATABASE_ID: 'db-test',
       DEEPSEEK_API_KEY: 'deepseek-key',
       LOADER: loader,
@@ -228,6 +231,7 @@ describe('db-native harness Worker e2e', () => {
     }
     const workspace = new MemoryWorkspaceAdapter(undefined, { id: 'db9:worker-failure-e2e' })
     const env = {
+      SANDBANK_HARNESS_ALLOW_ANONYMOUS: '1',
       DB9_DATABASE_ID: 'db-test',
       DEEPSEEK_API_KEY: 'deepseek-key',
       LOADER: loader,
