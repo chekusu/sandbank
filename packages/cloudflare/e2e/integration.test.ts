@@ -10,6 +10,9 @@ const REMOTE_URL = process.env.E2E_WORKER_URL
 const WORKER_PORT = 8799
 const BASE_URL = REMOTE_URL ?? `http://localhost:${WORKER_PORT}`
 const USE_LOCAL = !REMOTE_URL
+// The worker requires a bearer token. Remote runs pass the deployed one in E2E_WORKER_TOKEN;
+// local runs make a fresh one and hand it to wrangler dev.
+const WORKER_TOKEN = process.env.E2E_WORKER_TOKEN ?? (USE_LOCAL ? crypto.randomUUID() : '')
 const WRANGLER_STARTUP_TIMEOUT = 90_000
 const WRANGLER_POLL_INTERVAL = 1_000
 
@@ -28,7 +31,9 @@ function isDockerAvailable(): boolean {
 // --- HTTP helpers ---
 
 async function workerFetch(path: string, options?: RequestInit): Promise<Response> {
-  return fetch(`${BASE_URL}${path}`, options)
+  const headers = new Headers(options?.headers)
+  if (WORKER_TOKEN) headers.set('authorization', `Bearer ${WORKER_TOKEN}`)
+  return fetch(`${BASE_URL}${path}`, { ...options, headers })
 }
 
 async function workerPost<T = unknown>(path: string, body: unknown): Promise<T> {
@@ -53,7 +58,7 @@ async function startWrangler(): Promise<void> {
 
   wranglerProc = spawn(
     'npx',
-    ['wrangler', 'dev', '--port', String(WORKER_PORT), '--config', 'e2e/wrangler.jsonc'],
+    ['wrangler', 'dev', '--port', String(WORKER_PORT), '--config', 'e2e/wrangler.jsonc', '--var', `E2E_WORKER_TOKEN:${WORKER_TOKEN}`],
     {
       cwd: new URL('..', import.meta.url).pathname,
       stdio: ['ignore', 'pipe', 'pipe'],

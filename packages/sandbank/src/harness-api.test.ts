@@ -27,6 +27,7 @@ describe('createDbNativeAgentHarnessHandler', () => {
       })
     })
     const handler = createDbNativeAgentHarnessHandler({
+      SANDBANK_HARNESS_ALLOW_ANONYMOUS: '1',
       DB9_DATABASE_ID: 'db-test',
       DEEPSEEK_API_KEY: 'deepseek-key',
     }, {
@@ -93,6 +94,7 @@ describe('createDbNativeAgentHarnessHandler', () => {
       })
     })
     const handler = createDbNativeAgentHarnessHandler({
+      SANDBANK_HARNESS_ALLOW_ANONYMOUS: '1',
       DB9_DATABASE_ID: 'db-test',
       DEEPSEEK_API_KEY: 'deepseek-key',
     }, {
@@ -158,6 +160,7 @@ describe('createDbNativeAgentHarnessHandler', () => {
       return { status: 200, headers: {}, body: 'capsule-complete' }
     })
     const handler = createDbNativeAgentHarnessHandler({
+      SANDBANK_HARNESS_ALLOW_ANONYMOUS: '1',
       DB9_DATABASE_ID: 'db-test',
       DEEPSEEK_API_KEY: 'deepseek-key',
       SANDBANK_DYNAMIC_WORKER_TIMEOUT_MS: '5000',
@@ -233,6 +236,7 @@ describe('createDbNativeAgentHarnessHandler', () => {
       return { status: 200, headers: {}, body: 'capsule-complete' }
     })
     const handler = createDbNativeAgentHarnessHandler({
+      SANDBANK_HARNESS_ALLOW_ANONYMOUS: '1',
       DB9_DATABASE_ID: 'db-test',
       DEEPSEEK_API_KEY: 'deepseek-key',
     }, {
@@ -272,6 +276,7 @@ describe('createDbNativeAgentHarnessHandler', () => {
 
   it('reports missing db9 configuration as a harness error event', async () => {
     const handler = createDbNativeAgentHarnessHandler({
+      SANDBANK_HARNESS_ALLOW_ANONYMOUS: '1',
       DEEPSEEK_API_KEY: 'deepseek-key',
     }, {
       fetchImpl: vi.fn(),
@@ -307,6 +312,7 @@ describe('createDbNativeAgentHarnessHandler', () => {
       })
     })
     const handler = createDbNativeAgentHarnessHandler({
+      SANDBANK_HARNESS_ALLOW_ANONYMOUS: '1',
       DB9_DATABASE_ID: 'db-test',
       DEEPSEEK_API_KEY: 'deepseek-key',
     }, {
@@ -342,6 +348,7 @@ describe('createDbNativeAgentHarnessHandler', () => {
       }))
     })
     const handler = createDbNativeAgentHarnessHandler({
+      SANDBANK_HARNESS_ALLOW_ANONYMOUS: '1',
       DB9_DATABASE_ID: 'db-test',
       OPENAI_API_KEY: 'openai-key',
       SANDBANK_DEEPSEEK_USE_OPENAI_ENV: '1',
@@ -375,6 +382,7 @@ describe('createDbNativeAgentHarnessHandler', () => {
   it('reports missing DeepSeek credentials after workspace setup', async () => {
     const workspace = new MemoryWorkspaceAdapter(undefined, { id: 'db9:test' })
     const handler = createDbNativeAgentHarnessHandler({
+      SANDBANK_HARNESS_ALLOW_ANONYMOUS: '1',
       DB9_DATABASE_ID: 'db-test',
     }, {
       createWorkspace: async () => workspace,
@@ -408,6 +416,7 @@ describe('createDbNativeAgentHarnessHandler', () => {
     })
     vi.stubGlobal('fetch', globalFetch)
     const handler = createDbNativeAgentHarnessHandler({
+      SANDBANK_HARNESS_ALLOW_ANONYMOUS: '1',
       DB9_DATABASE_ID: 'db-test',
       SANDBANK_DEEPSEEK_API_KEY: 'sandbank-key',
       SANDBANK_DEEPSEEK_BASE_URL: 'https://sandbank-deepseek.example',
@@ -443,6 +452,7 @@ describe('createDbNativeAgentHarnessHandler', () => {
 
   it('reports DeepSeek HTTP failures and missing streams as harness errors', async () => {
     const httpFailure = createDbNativeAgentHarnessHandler({
+      SANDBANK_HARNESS_ALLOW_ANONYMOUS: '1',
       DB9_DATABASE_ID: 'db-test',
       DEEPSEEK_API_KEY: 'deepseek-key',
     }, {
@@ -452,6 +462,7 @@ describe('createDbNativeAgentHarnessHandler', () => {
       now: () => new Date('2026-05-27T00:00:00.000Z'),
     })
     const missingStream = createDbNativeAgentHarnessHandler({
+      SANDBANK_HARNESS_ALLOW_ANONYMOUS: '1',
       DB9_DATABASE_ID: 'db-test',
       DEEPSEEK_API_KEY: 'deepseek-key',
     }, {
@@ -476,6 +487,7 @@ describe('createDbNativeAgentHarnessHandler', () => {
 
   it('normalizes unknown thrown values from the model call', async () => {
     const handler = createDbNativeAgentHarnessHandler({
+      SANDBANK_HARNESS_ALLOW_ANONYMOUS: '1',
       DB9_DATABASE_ID: 'db-test',
       DEEPSEEK_API_KEY: 'deepseek-key',
     }, {
@@ -501,6 +513,7 @@ describe('createDbNativeAgentHarnessHandler', () => {
   it('fails the run when a Dynamic Worker capsule returns a non-2xx response', async () => {
     const workspace = new MemoryWorkspaceAdapter(undefined, { id: 'db9:test' })
     const handler = createDbNativeAgentHarnessHandler({
+      SANDBANK_HARNESS_ALLOW_ANONYMOUS: '1',
       DB9_DATABASE_ID: 'db-test',
       DEEPSEEK_API_KEY: 'deepseek-key',
     }, {
@@ -555,6 +568,7 @@ describe('createDbNativeAgentHarnessHandler', () => {
 
   it('reports deployable API capabilities and protects stream routes when bearer auth is configured', async () => {
     const handler = createDbNativeAgentHarnessHandler({
+      SANDBANK_HARNESS_ALLOW_ANONYMOUS: '1',
       DB9_DATABASE_ID: 'db-test',
       SANDBANK_HARNESS_API_KEY: 'harness-token',
     })
@@ -590,6 +604,51 @@ describe('createDbNativeAgentHarnessHandler', () => {
       body: JSON.stringify({ message: 'hello' }),
     }))
     expect(authorized.status).toBe(200)
+  })
+
+  it('refuses the stream when no bearer token is configured', async () => {
+    const handler = createDbNativeAgentHarnessHandler({
+      DB9_DATABASE_ID: 'db-test',
+      DEEPSEEK_API_KEY: 'deepseek-key',
+    })
+    const response = await handler.fetch(new Request('https://sandbank.dev/api/db-native-agent-harness/stream', {
+      method: 'POST',
+      body: JSON.stringify({ message: 'hello' }),
+    }))
+    expect(response.status).toBe(503)
+    expect(await response.json()).toEqual({ error: 'harness_auth_not_configured' })
+
+    const wrongToken = createDbNativeAgentHarnessHandler({ SANDBANK_HARNESS_API_KEY: 'harness-token' })
+    const wrong = await wrongToken.fetch(new Request('https://sandbank.dev/api/sandbank-agent-harness/stream', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer harness-tokex' },
+      body: JSON.stringify({ message: 'hello' }),
+    }))
+    expect(wrong.status).toBe(401)
+  })
+
+  it('rejects agent ids that are not a single path segment', async () => {
+    const handler = createDbNativeAgentHarnessHandler({
+      SANDBANK_HARNESS_API_KEY: 'harness-token',
+      DB9_DATABASE_ID: 'db-test',
+      DEEPSEEK_API_KEY: 'deepseek-key',
+    })
+    for (const agent of ['../../workspace/evil', '..', 'a/b', 'a\\b', '', '-x']) {
+      const response = await handler.fetch(new Request('https://sandbank.dev/api/db-native-agent-harness/stream', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer harness-token' },
+        body: JSON.stringify({ message: 'hi', mentions: { agent } }),
+      }))
+      expect(response.status, agent).toBe(400)
+    }
+  })
+
+  it('refuses the worker search-code e2e route without the bearer token', async () => {
+    const response = await harnessWorker.fetch(new Request('https://sandbank.dev/__sandbank/e2e/search-code', {
+      method: 'POST',
+      body: JSON.stringify({ query: 'x' }),
+    }), { SANDBANK_HARNESS_API_KEY: 'harness-token' })
+    expect(response.status).toBe(401)
   })
 
   it('reports unconfigured health and not-found routes without auth', async () => {
@@ -663,6 +722,7 @@ describe('createDbNativeAgentHarnessHandler', () => {
         mentions: { cleanedMessage: 'run worker tool', agent: 'codex' },
       }),
     }), {
+      SANDBANK_HARNESS_ALLOW_ANONYMOUS: '1',
       DB9_DATABASE_ID: 'db-test',
       DEEPSEEK_API_KEY: 'deepseek-key',
       SANDBANK_DYNAMIC_WORKER_LOADER: loader,

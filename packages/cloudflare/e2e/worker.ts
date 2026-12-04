@@ -5,6 +5,8 @@ export { Sandbox }
 
 interface Env {
   SANDBOX: DurableObjectNamespace<SandboxType>
+  /** Bearer token every route but /health requires. Without it the worker refuses all work. */
+  E2E_WORKER_TOKEN?: string
 }
 
 export default {
@@ -15,6 +17,13 @@ export default {
     try {
       if (request.method === 'GET' && path === '/health') {
         return json({ ok: true })
+      }
+
+      // This worker runs arbitrary commands as root in a container, so it is never anonymous.
+      const token = env.E2E_WORKER_TOKEN?.trim()
+      if (!token) return json({ error: 'E2E_WORKER_TOKEN is not configured' }, 503)
+      if (!timingSafeEqual(request.headers.get('authorization') ?? '', `Bearer ${token}`)) {
+        return json({ error: 'unauthorized' }, 401)
       }
 
       // Create: generates an externalId, calls getSandbox to register it
@@ -155,4 +164,12 @@ function json(data: unknown, status = 200): Response {
     status,
     headers: { 'Content-Type': 'application/json' },
   })
+}
+
+function timingSafeEqual(a: string, b: string): boolean {
+  const left = new TextEncoder().encode(a)
+  const right = new TextEncoder().encode(b)
+  let diff = left.length ^ right.length
+  for (let i = 0; i < right.length; i++) diff |= (left[i] ?? 0) ^ right[i]!
+  return diff === 0
 }

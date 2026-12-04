@@ -1,6 +1,8 @@
 {
   "name": "sandbank-cloudflare-e2e",
   "main": "worker.ts",
+  // Never public: deploy only for a test run, with the E2E_WORKER_TOKEN secret set, and delete it afterwards.
+  "workers_dev": false,
   "compatibility_date": "2025-01-13",
   "compatibility_flags": ["nodejs_compat"],
   "containers": [

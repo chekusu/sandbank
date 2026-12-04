@@ -179,6 +179,7 @@ export class AgentSupervisor {
   private readonly toolUse?: AgentSupervisorToolUseConfig
 
   constructor(config: AgentSupervisorConfig) {
+    assertSafeAgentId(config.agentId)
     this.agentId = config.agentId
     this.workspace = config.workspace
     this.modelId = config.modelId
@@ -526,4 +527,17 @@ function opDetail(op: AgentSupervisorOp): string {
 
 function createId(prefix: string): string {
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`
+}
+
+/** The agent id is used as a workspace path segment (`/agents/{agentId}/...`). */
+function assertSafeAgentId(agentId: string): void {
+  if (
+    typeof agentId !== 'string'
+    || !agentId
+    || agentId === '.'
+    || agentId === '..'
+    || /[\\/\u0000]/.test(agentId)
+  ) {
+    throw new Error('AgentSupervisor agentId must be a single path segment.')
+  }
 }
