@@ -1,0 +1,77 @@
+name: Deploy agent.sandbank.dev harness
+
+# Redeploys the DB-native agent harness Worker (sandbank-harness-dynamic-test, custom domain agent.sandbank.dev) from
+# main. The Cloudflare token comes from the shipkey issuer (keys.shipkey.dev/ci/token) for this repository, branch and
+# workflow file only (CI_RULES "sandbank-harness-deploy" in chekusu/cloud.sandbank.dev deploy/shipkey-issuer); it lasts
+# 30 minutes and can only write Worker scripts. No stored secret. The Worker's own secrets (SANDBANK_HARNESS_API_KEY,
+# DeepSeek and db9 keys) and its custom domain are left as they are.
+on:
+  push:
+    branches: [main]
+    paths:
+      - packages/sandbank/src/**
+      - packages/sandbank/wrangler.harness-worker.jsonc
+      - packages/cloudflare/src/**
+      - packages/workspace/src/**
+      - packages/core/src/**
+      - packages/db9/src/**
+      - .github/workflows/harness-deploy.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: harness-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @sandbank.dev/core build
+      - run: pnpm --filter @sandbank.dev/workspace build
+      - run: pnpm --filter @sandbank.dev/cloud build
+      - run: pnpm --filter @sandbank.dev/cloudflare build
+      - run: pnpm --filter @sandbank.dev/db9 build
+
+      - name: Deploy token from the issuer
+        run: |
+          set -euo pipefail
+          oidc=$(curl -sSf -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://keys.shipkey.dev" | jq -r .value)
+          echo "::add-mask::$oidc"
+          res=$(curl -sS -X POST -H "Authorization: Bearer $oidc" -w '\n%{http_code}' https://keys.shipkey.dev/ci/token)
+          code=${res##*$'\n'}; body=${res%$'\n'*}
+          if [ "$code" != 200 ]; then echo "issuer answered HTTP $code: $(echo "$body" | jq -c '{error, message}' 2>/dev/null)"; exit 1; fi
+          token=$(echo "$body" | jq -r .cloudflareToken)
+          echo "::add-mask::$token"
+          echo "missing permissions: $(echo "$body" | jq -c .missing), until $(echo "$body" | jq -r .expiresAt)"
+          { echo "CLOUDFLARE_API_TOKEN=$token"; echo "CLOUDFLARE_ACCOUNT_ID=$(echo "$body" | jq -r .cloudflareAccountId)"; } >> "$GITHUB_ENV"
+
+      - name: Deploy
+        working-directory: packages/sandbank
+        run: npx --yes wrangler@4.170.0 deploy --config wrangler.harness-worker.jsonc --name sandbank-harness-dynamic-test
+
+      - name: The harness answers and refuses anonymous runs
+        run: |
+          set -euo pipefail
+          for i in 1 2 3 4 5 6; do
+            code=$(curl -sS -o /dev/null -w "%{http_code}" https://agent.sandbank.dev/health || true)
+            [ "$code" = 200 ] && break
+            echo "attempt $i: HTTP $code"; sleep 10
+          done
+          [ "$code" = 200 ] || exit 1
+          anon=$(curl -sS -o /dev/null -w "%{http_code}" -X POST -H 'content-type: application/json' --data '{}' \
+            https://agent.sandbank.dev/api/db-native-agent-harness/stream)
+          echo "anonymous stream: HTTP $anon"
+          [ "$anon" = 401 ]
