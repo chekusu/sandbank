@@ -26,6 +26,7 @@ describe('db-native harness HTTP e2e', () => {
       }))
     })
     const server = await startDbNativeAgentHarnessServer({
+      SANDBANK_HARNESS_ALLOW_ANONYMOUS: '1',
       DB9_DATABASE_ID: 'db-test',
       DEEPSEEK_API_KEY: 'deepseek-key',
     }, {
@@ -61,6 +62,7 @@ describe('db-native harness HTTP e2e', () => {
 
   it('returns JSON 500 responses for uncaught adapter failures', async () => {
     const server = await startDbNativeAgentHarnessServer({
+      SANDBANK_HARNESS_ALLOW_ANONYMOUS: '1',
       DB9_DATABASE_ID: 'db-test',
       DEEPSEEK_API_KEY: 'deepseek-key',
     }, {
