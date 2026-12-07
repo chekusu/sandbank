@@ -10,6 +10,7 @@
  *   FLY_API_TOKEN + FLY_APP_NAME                  → Fly.io provider
  *   BOXLITE_API_TOKEN + BOXLITE_API_URL           → BoxLite provider
  *   E2B_API_KEY + E2B_TEMPLATE (optional)          → E2B provider
+ *   TUIST_TOKEN + TUIST_ACCOUNT + TUIST_URL (opt.)  → Tuist provider
  *
  * - None set     → all tests skip
  * - One set      → that provider's conformance tests run; hot-swap skips
@@ -82,6 +83,16 @@ if (process.env.E2B_API_KEY) {
     provider: createProvider(adapter),
     image: process.env.E2B_TEMPLATE ?? 'base',
   })
+}
+
+if (process.env.TUIST_TOKEN && process.env.TUIST_ACCOUNT) {
+  const { TuistAdapter } = await import('@sandbank.dev/tuist')
+  const adapter = new TuistAdapter({
+    token: process.env.TUIST_TOKEN,
+    account: process.env.TUIST_ACCOUNT,
+    baseUrl: process.env.TUIST_URL,
+  })
+  providers.push({ name: 'tuist', provider: createProvider(adapter) })
 }
 
 function createSandboxFor(entry: ProviderEntry): Promise<Sandbox> {

@@ -25,6 +25,7 @@ export type SandboxSchedulerCapability =
   | 'runtime.node'
   | 'runtime.python'
   | 'runtime.codex'
+  | 'runtime.xcode'
   | 'codex.exec'
   | 'codex.goal'
   | 'workspace.snapshot'

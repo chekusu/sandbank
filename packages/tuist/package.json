@@ -1,0 +1,32 @@
+{
+  "name": "@sandbank.dev/tuist",
+  "version": "0.1.0",
+  "description": "Tuist Sandboxes adapter for Sandbank: Linux microVMs and macOS VMs with Xcode",
+  "license": "MIT",
+  "type": "module",
+  "homepage": "https://sandbank.dev",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/chekusu/sandbank.git",
+    "directory": "packages/tuist"
+  },
+  "keywords": ["sandbox", "ai-agent", "tuist", "macos", "xcode", "cloud"],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@sandbank.dev/core": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3"
+  }
+}
