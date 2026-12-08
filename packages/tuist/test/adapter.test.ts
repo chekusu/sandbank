@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import {
   createProvider,
   withPortExpose,
+  withSleep,
   ProviderError,
   RateLimitError,
   SandboxNotFoundError,
@@ -89,9 +90,9 @@ describe('TuistAdapter sandboxes', () => {
       if (url.pathname.endsWith('/commands')) return json({ id: 'cmd-1', status: 'running', exit_code: null }, 202)
       if (url.pathname.endsWith('/logs')) {
         logRequests++
-        // The first stream ends early, as when the server's node reconnects.
+        // The first stream fails mid-read with an in-band error record, as when the node reconnects.
         const lines = logRequests === 1
-          ? [{ type: 'stdout', data: 'one\n', offset: 4 }]
+          ? [{ type: 'stdout', data: 'one\n', offset: 4 }, { type: 'error', code: 'node_unavailable', message: 'reconnecting' }]
           : [{ type: 'stdout', data: 'two\n', offset: 8 }, { type: 'stderr', data: 'e\n', offset: 2 }, { type: 'exit', status: 'exited', exit_code: 5 }]
         return new Response(lines.map(l => JSON.stringify(l)).join('\n') + '\n')
       }
@@ -102,6 +103,15 @@ describe('TuistAdapter sandboxes', () => {
     expect(result).toEqual({ stdout: 'one\ntwo\n', stderr: 'e\n', exitCode: 5 })
     expect(calls[1]!.body).toMatchObject({ command: 'make', cwd: '/work', timeout_ms: 600_000 })
     expect(calls[3]!.path).toContain('stdout_offset=4&stderr_offset=0')
+  })
+
+  it('reports the state pause and resume return', async () => {
+    const { provider } = setup((url) => json(sandboxJSON({ state: url.pathname.endsWith('/pause') ? 'paused' : 'running' })))
+    const sandbox = withSleep(await provider.get('sbx-1'))!
+    await sandbox.sleep()
+    expect(sandbox.state).toBe('stopped')
+    await sandbox.wake()
+    expect(sandbox.state).toBe('running')
   })
 
   it('maps API errors to Sandbank errors', async () => {

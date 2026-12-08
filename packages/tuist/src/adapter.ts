@@ -237,7 +237,9 @@ function wrapSandbox(sandbox: TuistSandbox, client: TuistClient, files: FilesSup
           } else if (line.type === 'exit') {
             return exitCodeFor(line.status, line.exit_code)
           } else {
-            throw new TuistApiError(500, line.code, line.message ?? 'log stream error')
+            // The server hit a read failure mid-stream; reconnecting from the offsets either resumes
+            // or answers with the HTTP error (such as 404) that makes the failure permanent.
+            throw new ProviderError(PROVIDER, new TuistApiError(503, line.code, line.message ?? 'log stream error'), id)
           }
         }
       } catch (err) {
@@ -294,7 +296,7 @@ function wrapSandbox(sandbox: TuistSandbox, client: TuistClient, files: FilesSup
     }
     const upload = await client.createUpload(id)
     await client.putObject(upload.upload_url, bytes)
-    await check(`${mkdir} && curl -fsSL ${shellQuote(upload.download_url)} -o ${shellQuote(path)}`, 'writeFile', TRANSFER_TIMEOUT_MS)
+    await check(`${mkdir} && curl -fsSL --globoff ${shellQuote(upload.download_url)} -o ${shellQuote(path)}`, 'writeFile', TRANSFER_TIMEOUT_MS)
   }
 
   async function readFile(rawPath: string): Promise<Uint8Array> {
@@ -311,7 +313,7 @@ function wrapSandbox(sandbox: TuistSandbox, client: TuistClient, files: FilesSup
 
     // Large files: the guest PUTs the file to a presigned URL and we GET it.
     const upload = await client.createUpload(id)
-    await check(`curl -fsS -X PUT -T ${shellQuote(path)} ${shellQuote(upload.upload_url)}`, 'readFile', TRANSFER_TIMEOUT_MS)
+    await check(`curl -fsS --globoff -X PUT -T ${shellQuote(path)} ${shellQuote(upload.upload_url)}`, 'readFile', TRANSFER_TIMEOUT_MS)
     return client.getObject(upload.download_url)
   }
 
@@ -327,7 +329,7 @@ function wrapSandbox(sandbox: TuistSandbox, client: TuistClient, files: FilesSup
       const upload = await client.createUpload(id)
       await client.putObject(upload.upload_url, await collect(archive))
       const target = shellQuote(destDir ?? '/')
-      await check(`mkdir -p ${target} && curl -fsSL ${shellQuote(upload.download_url)} | tar xzf - -C ${target}`, 'uploadArchive', TRANSFER_TIMEOUT_MS)
+      await check(`mkdir -p ${target} && curl -fsSL --globoff ${shellQuote(upload.download_url)} | tar xzf - -C ${target}`, 'uploadArchive', TRANSFER_TIMEOUT_MS)
     },
 
     async downloadArchive(srcDir?: string): Promise<ReadableStream> {
@@ -356,11 +358,11 @@ function wrapSandbox(sandbox: TuistSandbox, client: TuistClient, files: FilesSup
     },
 
     async sleep(): Promise<void> {
-      await client.pause(id)
+      raw.state = mapState((await client.pause(id)).state)
     },
 
     async wake(): Promise<void> {
-      await client.resume(id)
+      raw.state = mapState((await client.resume(id)).state)
     },
   }
 
