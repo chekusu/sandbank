@@ -28,6 +28,9 @@ concurrency:
 
 jobs:
   deploy:
+    # Forks carry this file too. Their runs would only be refused by the issuer (the rule names this repository and
+    # its id) and mail a "CI run refused" alert, so they skip the job.
+    if: github.repository == 'chekusu/sandbank'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
